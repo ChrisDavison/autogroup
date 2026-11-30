@@ -38,6 +38,10 @@ When a tab's URL or title changes and a rule matches:
 - Pinned tabs, tabs that match no rule, and tabs in popup or app windows are
   left alone.
 
+By default, tabs that are already in a tab group are also left alone, so
+groups you make by hand stay where you put them. Turn off **Leave tabs that
+are already in a group alone** in the options to let rules regroup them.
+
 If a match would move the tab you're looking at into another window, the move
 waits until you switch to a different tab. You can turn this off in the
 options.
@@ -63,7 +67,13 @@ The popup also has a switch that turns autogrouping off everywhere.
 ## Applying rules to existing tabs
 
 **Apply rules to open tabs** on the options page runs the rules over every
-tab you already have open.
+tab you already have open. Tabs that are already in a group are skipped when
+that setting is on.
+
+The toolbar popup's **Apply rules to this tab** button runs the rules on the
+current tab immediately, even if it's already in a group and even if the move
+would otherwise wait for you to switch tabs. Use it to undo a manual grouping
+that the rules disagree with.
 
 ## Development
 

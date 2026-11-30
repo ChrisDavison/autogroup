@@ -31,3 +31,9 @@ hr {
 label:has(input:disabled) {
   opacity: 0.5;
 }
+
+button {
+  font: inherit;
+  width: 100%;
+  padding: 5px 8px;
+}

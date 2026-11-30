@@ -7,16 +7,22 @@ async function init() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   const config = await loadConfig();
   const paused = await getPauseState(tab);
+  const grouped = tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE;
 
   const render = () => {
     const off = !config.settings.enabled;
+    const rule = findMatchingRule(config.rules, tab);
     $("pauseTab").disabled = off;
     $("pauseWindow").disabled = off;
+    $("applyTab").disabled =
+      off || tab.pinned || paused.tab || paused.window || !rule;
 
-    const rule = findMatchingRule(config.rules, tab);
-    $("match").textContent = rule
-      ? `This tab matches the "${rule.group}" rule.`
-      : "This tab matches no rule.";
+    if (!rule) $("match").textContent = "This tab matches no rule.";
+    else if (grouped && config.settings.skipGroupedTabs) {
+      $("match").textContent = `This tab matches the "${rule.group}" rule but is already in a group.`;
+    } else {
+      $("match").textContent = `This tab matches the "${rule.group}" rule.`;
+    }
   };
 
   $("enabled").checked = config.settings.enabled;
@@ -27,14 +33,32 @@ async function init() {
   });
 
   $("pauseTab").checked = paused.tab;
-  $("pauseTab").addEventListener("change", () =>
-    setPaused("tab", tab.id, $("pauseTab").checked),
-  );
+  $("pauseTab").addEventListener("change", async () => {
+    paused.tab = $("pauseTab").checked;
+    await setPaused("tab", tab.id, paused.tab);
+    render();
+  });
 
   $("pauseWindow").checked = paused.window;
-  $("pauseWindow").addEventListener("change", () =>
-    setPaused("window", tab.windowId, $("pauseWindow").checked),
-  );
+  $("pauseWindow").addEventListener("change", async () => {
+    paused.window = $("pauseWindow").checked;
+    await setPaused("window", tab.windowId, paused.window);
+    render();
+  });
+
+  $("applyTab").addEventListener("click", async () => {
+    $("applyTab").disabled = true;
+    const { moved } = await chrome.runtime.sendMessage({
+      type: "applyTab",
+      tabId: tab.id,
+    });
+    if (moved) {
+      window.close();
+    } else {
+      $("applied").textContent = "This tab is already in its matching group.";
+      $("applyTab").disabled = false;
+    }
+  });
 
   $("options").addEventListener("click", (e) => {
     e.preventDefault();

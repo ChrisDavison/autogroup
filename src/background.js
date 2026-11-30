@@ -50,8 +50,9 @@ async function findGroup(title, tab) {
   return groups.find((g) => g.windowId === tab.windowId) ?? groups[0] ?? null;
 }
 
-// Returns true if the tab was moved into a group.
-async function processTab(tab, config) {
+// Returns true if the tab was moved into a group. `force` applies the rules
+// even when the tab is already grouped and the move would wait for a switch.
+async function processTab(tab, config, { force = false } = {}) {
   const { rules, settings } = config;
   if (!settings.enabled || tab.pinned || (await isPaused(tab))) {
     await setDeferred(tab.id, false);
@@ -68,6 +69,10 @@ async function processTab(tab, config) {
   }
 
   if (tab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
+    if (settings.skipGroupedTabs && !force) {
+      await setDeferred(tab.id, false);
+      return false;
+    }
     const current = await chrome.tabGroups.get(tab.groupId);
     if (current.title === rule.group) {
       await setDeferred(tab.id, false);
@@ -77,7 +82,7 @@ async function processTab(tab, config) {
 
   const target = await findGroup(rule.group, tab);
   const crossWindow = target && target.windowId !== tab.windowId;
-  if (crossWindow && tab.active && settings.deferActiveMoves) {
+  if (crossWindow && tab.active && settings.deferActiveMoves && !force) {
     await setDeferred(tab.id, true);
     return false;
   }
@@ -105,7 +110,7 @@ async function processTab(tab, config) {
   return true;
 }
 
-async function processTabId(tabId) {
+async function processTabId(tabId, options) {
   let tab;
   try {
     tab = await chrome.tabs.get(tabId);
@@ -113,7 +118,7 @@ async function processTabId(tabId) {
     await setDeferred(tabId, false); // Closed before we got to it.
     return false;
   }
-  return processTab(tab, await loadConfig());
+  return processTab(tab, await loadConfig(), options);
 }
 
 async function processDeferred() {
@@ -184,5 +189,13 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "applyAll") {
     enqueue(async () => sendResponse({ moved: await processAllTabs() }));
     return true; // Keep the channel open for the async response.
+  }
+  if (message?.type === "applyTab") {
+    enqueue(async () =>
+      sendResponse({
+        moved: await processTabId(message.tabId, { force: true }),
+      }),
+    );
+    return true;
   }
 });

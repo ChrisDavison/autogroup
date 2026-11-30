@@ -17,6 +17,9 @@ export const MATCH_FIELDS = ["url", "title", "either"];
 
 export const DEFAULT_SETTINGS = {
   enabled: true,
+  // Leave tabs that are already in a group alone, so groups made by hand
+  // survive later URL and title changes.
+  skipGroupedTabs: true,
   // When a match would pull the tab you're looking at into another window,
   // wait until you switch away from it before moving it.
   deferActiveMoves: true,
