@@ -33,7 +33,7 @@ When a tab's URL or title changes and a rule matches:
 
 - If a group with that exact name is open, the tab joins it, even if the
   group is in a different window. Groups in the tab's own window are
-  preferred.
+  preferred. If that group is collapsed, it opens so the new tab is visible.
 - Otherwise, a new group is created in the tab's current window.
 - Pinned tabs, tabs that match no rule, and tabs in popup or app windows are
   left alone.
@@ -50,6 +50,13 @@ Groups are found by name, so there's nothing to set up. To keep "Media" in its
 own window, drag the group into a window once. From then on, new matches go
 there. This also holds after a restart, as long as the browser is set to reopen
 your previous tabs, because it restores groups with their names.
+
+If a group is opened with the same name as a group that is already around (for
+example, by reopening a saved group), the newer group is merged into the older
+one. The older group keeps its window, position and colour, and opens if it was
+collapsed so the merged tabs are visible. This also works across windows. Turn
+off **Merge groups that share a name when one is opened** in the options to
+keep duplicates separate.
 
 ## Pausing
 

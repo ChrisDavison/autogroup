@@ -94,7 +94,12 @@ function updateTest() {
 async function init() {
   config = await loadConfig();
 
-  for (const key of ["enabled", "skipGroupedTabs", "deferActiveMoves"]) {
+  for (const key of [
+    "enabled",
+    "skipGroupedTabs",
+    "deferActiveMoves",
+    "mergeDuplicateGroups",
+  ]) {
     $(key).checked = config.settings[key];
     $(key).addEventListener("change", () => {
       config.settings[key] = $(key).checked;

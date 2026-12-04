@@ -23,6 +23,9 @@ export const DEFAULT_SETTINGS = {
   // When a match would pull the tab you're looking at into another window,
   // wait until you switch away from it before moving it.
   deferActiveMoves: true,
+  // When a group is opened with the same name as an existing group, merge it
+  // into the group that has been around longest.
+  mergeDuplicateGroups: true,
 };
 
 export function newRule() {
