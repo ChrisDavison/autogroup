@@ -82,6 +82,17 @@ async function init() {
     }
   });
 
+  $("mergeGroups").addEventListener("click", async () => {
+    $("mergeGroups").disabled = true;
+    const { merged } = await chrome.runtime.sendMessage({
+      type: "mergeGroups",
+    });
+    $("applied").textContent = merged
+      ? `Merged ${merged} group${merged === 1 ? "" : "s"}.`
+      : "No groups share a name.";
+    $("mergeGroups").disabled = false;
+  });
+
   $("options").addEventListener("click", (e) => {
     e.preventDefault();
     chrome.runtime.openOptionsPage();

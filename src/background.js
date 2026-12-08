@@ -219,9 +219,10 @@ async function mergeDuplicateGroups(groupId, settings, { force = false } = {}) {
 }
 
 // Merge every set of groups sharing a name, whatever window they are in. Used
-// by the explicit "merge groups" button, so it does not wait for a switch and
-// ignores the setting that merges duplicates as they open.
-async function mergeAllDuplicateGroups() {
+// by the explicit "merge groups" button, which does not wait for a switch and
+// ignores the setting that merges duplicates as they open, and by the check
+// that runs when the worker starts.
+async function mergeAllDuplicateGroups({ force = false } = {}) {
   const { settings } = await loadConfig();
   const [groups, windows] = await Promise.all([
     chrome.tabGroups.query({}),
@@ -239,7 +240,7 @@ async function mergeAllDuplicateGroups() {
   let merged = 0;
   for (const group of groups) {
     if (!group.title || counts.get(name(group)) < 2) continue;
-    merged += await mergeDuplicateGroups(group.id, settings, { force: true });
+    merged += await mergeDuplicateGroups(group.id, settings, { force });
   }
   return merged;
 }
@@ -439,6 +440,16 @@ chrome.tabs.onUpdated.addListener((_tabId, change) => {
   }
 });
 
+// Groups restored with the browser session are already open when this worker
+// starts, so they never fire onCreated. Check once for the duplicates they
+// leave behind.
+enqueue(async () => {
+  const { settings } = await loadConfig();
+  if (settings.enabled && settings.mergeDuplicateGroups) {
+    await mergeAllDuplicateGroups();
+  }
+});
+
 // The toolbar badge reads "off" on tabs that autogroup will leave alone.
 async function updateBadge(tab) {
   const { settings } = await loadConfig();
@@ -481,7 +492,9 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   }
   if (message?.type === "mergeGroups") {
     enqueue(async () =>
-      sendResponse({ merged: await mergeAllDuplicateGroups() }),
+      sendResponse({
+        merged: await mergeAllDuplicateGroups({ force: true }),
+      }),
     );
     return true;
   }
