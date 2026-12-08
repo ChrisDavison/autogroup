@@ -82,6 +82,15 @@ current tab immediately, even if it's already in a group and even if the move
 would otherwise wait for you to switch tabs. Use it to undo a manual grouping
 that the rules disagree with.
 
+Select several tabs before opening the popup and the same button reads
+**Apply rules to N selected tabs**, then runs the rules on all of them at once.
+It says how many of the selected tabs match a rule.
+
+**Merge groups with the same name** on the options page merges every set of
+groups sharing a name right away, instead of waiting for one of them to be
+reopened. As usual the oldest group in each set keeps its window, position and
+colour. This works whether or not the merge setting above is on.
+
 ## Development
 
 ```sh

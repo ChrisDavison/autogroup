@@ -151,13 +151,13 @@ async function moveGroupTabsInto(keep, loser) {
   return true;
 }
 
-// Merge every group sharing `groupId`'s title into the oldest one. Returns true
-// if there were duplicates to consider.
+// Merge every group sharing `groupId`'s title into the oldest one. Returns the
+// number of groups folded into the keeper.
 async function mergeDuplicateGroups(groupId, settings, { force = false } = {}) {
   const group = await chrome.tabGroups.get(groupId).catch(() => null);
   if (!group || !group.title) {
     await setDeferredMerge(groupId, false);
-    return false;
+    return 0;
   }
 
   const [groups, windows] = await Promise.all([
@@ -166,7 +166,7 @@ async function mergeDuplicateGroups(groupId, settings, { force = false } = {}) {
   ]);
   const normal = new Map(windows.map((w) => [w.id, w]));
   const selfWindow = normal.get(group.windowId);
-  if (!selfWindow) return false;
+  if (!selfWindow) return 0;
 
   const order = new Map(groups.map((g, index) => [g.id, index]));
   const matching = groups.filter((g) => {
@@ -176,14 +176,14 @@ async function mergeDuplicateGroups(groupId, settings, { force = false } = {}) {
   });
   if (matching.length < 2) {
     await setDeferredMerge(groupId, false);
-    return false;
+    return 0;
   }
 
   // Another duplicate may still be opening. Let it finish before moving tabs
   // out of it, so Chrome doesn't keep adding tabs to a group we removed.
   if (matching.some((g) => g.id !== groupId && newGroups.has(g.id))) {
     scheduleGroupMerge(groupId);
-    return false;
+    return 0;
   }
 
   const times = await reconcileGroupTimes(groups);
@@ -194,6 +194,7 @@ async function mergeDuplicateGroups(groupId, settings, { force = false } = {}) {
   );
   const keep = matching[0];
 
+  let merged = 0;
   for (const loser of matching.slice(1)) {
     const tabs = await chrome.tabs.query({ groupId: loser.id });
     const crossWindow = loser.windowId !== keep.windowId;
@@ -209,9 +210,38 @@ async function mergeDuplicateGroups(groupId, settings, { force = false } = {}) {
       continue;
     }
     await setDeferredMerge(loser.id, false);
-    if (await moveGroupTabsInto(keep, loser)) await forgetGroup(loser.id);
+    if (await moveGroupTabsInto(keep, loser)) {
+      await forgetGroup(loser.id);
+      merged++;
+    }
   }
-  return true;
+  return merged;
+}
+
+// Merge every set of groups sharing a name, whatever window they are in. Used
+// by the explicit "merge groups" button, so it does not wait for a switch and
+// ignores the setting that merges duplicates as they open.
+async function mergeAllDuplicateGroups() {
+  const { settings } = await loadConfig();
+  const [groups, windows] = await Promise.all([
+    chrome.tabGroups.query({}),
+    chrome.windows.getAll({ windowTypes: ["normal"] }),
+  ]);
+  const incognito = new Map(windows.map((w) => [w.id, w.incognito]));
+  const name = (group) => `${incognito.get(group.windowId)}:${group.title}`;
+
+  const counts = new Map();
+  for (const group of groups) {
+    if (!group.title) continue;
+    counts.set(name(group), (counts.get(name(group)) ?? 0) + 1);
+  }
+
+  let merged = 0;
+  for (const group of groups) {
+    if (!group.title || counts.get(name(group)) < 2) continue;
+    merged += await mergeDuplicateGroups(group.id, settings, { force: true });
+  }
+  return merged;
 }
 
 async function processDeferredMerges() {
@@ -439,11 +469,19 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     enqueue(async () => sendResponse({ moved: await processAllTabs() }));
     return true; // Keep the channel open for the async response.
   }
-  if (message?.type === "applyTab") {
+  if (message?.type === "applyTabs") {
+    enqueue(async () => {
+      let moved = 0;
+      for (const tabId of message.tabIds) {
+        if (await processTabId(tabId, { force: true })) moved++;
+      }
+      sendResponse({ moved });
+    });
+    return true;
+  }
+  if (message?.type === "mergeGroups") {
     enqueue(async () =>
-      sendResponse({
-        moved: await processTabId(message.tabId, { force: true }),
-      }),
+      sendResponse({ merged: await mergeAllDuplicateGroups() }),
     );
     return true;
   }
